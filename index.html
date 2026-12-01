@@ -86,7 +86,7 @@ function showMsg(text) { $("tabs").innerHTML = ""; $("grid").innerHTML = `<div c
 function askToken() {
   $("tabs").innerHTML = "";
   $("grid").innerHTML = `<div class="msg">請輸入電腦視窗上顯示的存取密碼
-    <input id="tok" inputmode="latin" autocomplete="off"><button id="go">連線</button></div>`;
+    <input id="tok" inputmode="latin" autocomplete="off" autocapitalize="off" spellcheck="false"><button id="go">連線</button></div>`;
   $("go").onclick = () => { token = $("tok").value.trim();
     try { localStorage.setItem("deckToken", token); } catch {} loadConfig(); };
 }
@@ -130,6 +130,7 @@ async function press(btn, el) {
     el.classList.add("fail");
     navigator.vibrate?.([40, 60, 40]);
     if (e.status === 401) askToken();
+    else if (e.status === 403 || e.status === 429) showMsg(e.message);
   }
   setTimeout(() => el.classList.remove("ok", "fail"), 350);
 }

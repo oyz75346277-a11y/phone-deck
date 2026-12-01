@@ -6,12 +6,14 @@
 按鈕設定在同資料夾的 config.json，修改後重新整理手機頁面即可生效（不用重開程式）。
 """
 
+import ipaddress
 import json
 import os
 import secrets
 import socket
 import subprocess
 import sys
+import threading
 import time
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -30,8 +32,48 @@ BASE = Path(__file__).resolve().parent
 CONFIG_PATH = BASE / "config.json"
 INDEX_PATH = BASE / "index.html"
 PORT = int(os.environ.get("PHONE_DECK_PORT", "8800"))
-# 存取密碼：避免同網路的其他人亂按。可用環境變數固定，否則每次啟動隨機產生。
-TOKEN = os.environ.get("PHONE_DECK_TOKEN") or secrets.token_hex(3)
+# 存取密碼：避免同網路的其他人亂按。可用環境變數固定，否則每次啟動隨機產生 32 碼。
+TOKEN = os.environ.get("PHONE_DECK_TOKEN") or secrets.token_urlsafe(24)
+
+# 防暴力猜密碼：同一個 IP 連續猜錯 MAX_FAILS 次，就封鎖 LOCK_SECONDS 秒。
+MAX_FAILS = 5
+LOCK_SECONDS = 300
+_fails = {}          # ip -> (連續失敗次數, 封鎖到期時間)
+_fails_lock = threading.Lock()
+
+
+def is_local_network(ip):
+    """只接受區域網路（192.168.x.x、10.x.x.x、172.16-31.x.x）與本機的連線。"""
+    try:
+        addr = ipaddress.ip_address(ip)
+    except ValueError:
+        return False
+    if getattr(addr, "ipv4_mapped", None):
+        addr = addr.ipv4_mapped
+    return addr.is_private or addr.is_loopback
+
+
+def lock_remaining(ip):
+    with _fails_lock:
+        _, until = _fails.get(ip, (0, 0))
+        return max(0, int(until - time.time()))
+
+
+def record_fail(ip):
+    with _fails_lock:
+        count, until = _fails.get(ip, (0, 0))
+        if until and until <= time.time():
+            count = 0  # 上次封鎖已過期，重新計算
+        count += 1
+        until = time.time() + LOCK_SECONDS if count >= MAX_FAILS else 0
+        _fails[ip] = (count, until)
+    if until:
+        print(f"  ⚠ {ip} 連續猜錯密碼 {MAX_FAILS} 次，封鎖 {LOCK_SECONDS // 60} 分鐘")
+
+
+def record_success(ip):
+    with _fails_lock:
+        _fails.pop(ip, None)
 
 
 def load_config():
@@ -103,18 +145,42 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
-    def _authorized(self):
+    def _check_access(self):
+        """檢查來源 IP、封鎖狀態與密碼。通過回傳 True，否則已回應錯誤並回傳 False。"""
+        if not self._check_ip():
+            return False
+        ip = self.client_address[0]
+        remaining = lock_remaining(ip)
+        if remaining:
+            self._send(429, json.dumps(
+                {"error": f"密碼錯誤太多次，請 {remaining // 60 + 1} 分鐘後再試"}, ensure_ascii=False))
+            return False
         query = parse_qs(urlparse(self.path).query)
         token = self.headers.get("X-Token") or query.get("t", [""])[0]
-        return secrets.compare_digest(token, TOKEN)
+        if not secrets.compare_digest(token.encode(), TOKEN.encode()):
+            record_fail(ip)
+            self._send(401, '{"error":"密碼錯誤"}')
+            return False
+        record_success(ip)
+        return True
+
+    def _check_ip(self):
+        ip = self.client_address[0]
+        if is_local_network(ip):
+            return True
+        print(f"  ⚠ 拒絕非區域網路的連線：{ip}")
+        self._send(403, '{"error":"只允許區域網路連線"}')
+        return False
 
     def do_GET(self):
         path = urlparse(self.path).path
         if path in ("/", "/index.html"):
+            if not self._check_ip():
+                return
             self._send(200, INDEX_PATH.read_bytes(), "text/html; charset=utf-8")
         elif path == "/api/config":
-            if not self._authorized():
-                return self._send(401, '{"error":"密碼錯誤"}')
+            if not self._check_access():
+                return
             try:
                 cfg = load_config()
             except Exception as e:  # config.json 格式錯誤時回報給手機
@@ -127,8 +193,8 @@ class Handler(BaseHTTPRequestHandler):
         path = urlparse(self.path).path
         if not path.startswith("/api/press/"):
             return self._send(404, '{"error":"not found"}')
-        if not self._authorized():
-            return self._send(401, '{"error":"密碼錯誤"}')
+        if not self._check_access():
+            return
         button_id = path.rsplit("/", 1)[-1]
         btn = find_button(load_config(), button_id)
         if not btn:
@@ -174,6 +240,7 @@ def main():
     print("  Phone Deck 已啟動")
     print(f"  手機（同一個 Wi-Fi）用瀏覽器打開：\n\n    {url}\n")
     print(f"  存取密碼：{TOKEN}")
+    print(f"  安全防護：只接受區域網路連線；猜錯 {MAX_FAILS} 次封鎖 {LOCK_SECONDS // 60} 分鐘")
     print("  按鈕設定檔：config.json（改完手機重新整理即可）")
     print("  要結束請關閉此視窗或按 Ctrl+C")
     print("=" * 52)
