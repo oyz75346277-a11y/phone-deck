@@ -26,6 +26,8 @@ except ImportError:
     print("[錯誤] 缺少 pyautogui，請先執行：pip install pyautogui")
     sys.exit(1)
 
+from obs_bridge import OBSBridge
+
 pyautogui.FAILSAFE = False  # 不要因為滑鼠在角落就中斷
 
 BASE = Path(__file__).resolve().parent
@@ -81,6 +83,58 @@ def load_config():
         return json.load(f)
 
 
+_last_good_config = {}
+
+
+def load_config_safe():
+    """給背景執行緒用：config.json 暫時格式錯誤時，沿用上一次讀到的設定。"""
+    global _last_good_config
+    try:
+        _last_good_config = load_config()
+    except Exception:
+        pass
+    return _last_good_config
+
+
+OBS = OBSBridge(load_config_safe)
+
+# 開關型按鈕（"toggle": true）目前的狀態，所有手機共用；重開程式後會回到「關」。
+TOGGLES = {}
+_toggles_lock = threading.Lock()
+
+
+def press_button(btn):
+    """按下按鈕。開關型按鈕：從關→開執行 action，從開→關執行 action_off（沒設定就用 action）。"""
+    if not btn.get("toggle"):
+        run_action(btn["action"])
+        return
+    with _toggles_lock:
+        turning_on = not TOGGLES.get(btn["id"], False)
+        action = btn["action"] if turning_on else btn.get("action_off", btn["action"])
+        run_action(action)
+        TOGGLES[btn["id"]] = turning_on
+
+
+def current_state(config):
+    """每個按鈕目前是否為「開」（亮燈），以及 OBS 連線狀態。"""
+    active = {}
+    for page in config.get("pages", []):
+        for btn in page.get("buttons", []):
+            if btn.get("toggle"):
+                active[btn["id"]] = TOGGLES.get(btn["id"], False)
+            else:
+                on = OBS.is_active(btn.get("action"))
+                if on is not None:
+                    active[btn["id"]] = on
+    obs = {"status": OBS.status, "message": OBS.message} if config.get("obs") else None
+    return {"active": active, "obs": obs}
+
+
+def public_config(config):
+    """傳給手機的設定：拿掉 obs 區塊，避免 OBS 密碼外流。"""
+    return {k: v for k, v in config.items() if k != "obs"}
+
+
 def find_button(config, button_id):
     for page in config.get("pages", []):
         for btn in page.get("buttons", []):
@@ -111,6 +165,8 @@ def run_action(action):
             subprocess.Popen([opener, target])
     elif kind == "run":             # 執行指令列指令
         subprocess.Popen(action["command"], shell=True)
+    elif kind == "obs":             # OBS 控制：切場景、錄影、直播、靜音、來源顯示
+        OBS.run(action)
     elif kind == "wait":            # 多步驟之間的延遲（秒）
         time.sleep(float(action.get("seconds", 0.3)))
     elif kind == "multi":           # 依序執行多個動作（類似 Stream Deck 的 Multi Action）
@@ -185,7 +241,11 @@ class Handler(BaseHTTPRequestHandler):
                 cfg = load_config()
             except Exception as e:  # config.json 格式錯誤時回報給手機
                 return self._send(500, json.dumps({"error": f"config.json 讀取失敗：{e}"}, ensure_ascii=False))
-            self._send(200, json.dumps(cfg, ensure_ascii=False))
+            self._send(200, json.dumps(public_config(cfg), ensure_ascii=False))
+        elif path == "/api/state":
+            if not self._check_access():
+                return
+            self._send(200, json.dumps(current_state(load_config_safe()), ensure_ascii=False))
         else:
             self._send(404, '{"error":"not found"}')
 
@@ -196,13 +256,14 @@ class Handler(BaseHTTPRequestHandler):
         if not self._check_access():
             return
         button_id = path.rsplit("/", 1)[-1]
-        btn = find_button(load_config(), button_id)
+        config = load_config_safe()
+        btn = find_button(config, button_id)
         if not btn:
             return self._send(404, '{"error":"找不到按鈕"}')
         try:
-            run_action(btn["action"])
+            press_button(btn)
             print(f"  ▶ {btn.get('label', button_id)}")
-            self._send(200, '{"ok":true}')
+            self._send(200, json.dumps({"ok": True, "state": current_state(config)}, ensure_ascii=False))
         except Exception as e:
             print(f"  ✖ {btn.get('label', button_id)}：{e}")
             self._send(500, json.dumps({"error": str(e)}, ensure_ascii=False))
@@ -240,11 +301,14 @@ def main():
     print("  Phone Deck 已啟動")
     print(f"  手機（同一個 Wi-Fi）用瀏覽器打開：\n\n    {url}\n")
     print(f"  存取密碼：{TOKEN}")
+    if load_config_safe().get("obs"):
+        print("  OBS 連動：已啟用（OBS 需開啟並啟用 WebSocket 伺服器）")
     print(f"  安全防護：只接受區域網路連線；猜錯 {MAX_FAILS} 次封鎖 {LOCK_SECONDS // 60} 分鐘")
     print("  按鈕設定檔：config.json（改完手機重新整理即可）")
     print("  要結束請關閉此視窗或按 Ctrl+C")
     print("=" * 52)
     print_qr(url)
+    OBS.start()
     try:
         server.serve_forever()
     except KeyboardInterrupt:

@@ -12,7 +12,7 @@ if errorlevel 1 (
 )
 
 rem 第一次執行時自動安裝需要的套件
-python -c "import pyautogui, qrcode" >nul 2>&1
+python -c "import pyautogui, qrcode, obsws_python" >nul 2>&1
 if errorlevel 1 (
   echo 正在安裝必要套件，請稍候...
   python -m pip install -r requirements.txt

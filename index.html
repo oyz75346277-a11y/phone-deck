@@ -29,11 +29,18 @@
     background:var(--c, #3a3a48);
     background-image:linear-gradient(160deg, rgba(255,255,255,.22), rgba(0,0,0,.25));
     box-shadow:0 4px 0 rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.25);
-    transition:transform .06s, box-shadow .06s, filter .2s; font-family:inherit; }
-  .key:active, .key.pressed { transform:translateY(3px); box-shadow:0 1px 0 rgba(0,0,0,.45); }
+    transition:transform .06s, box-shadow .2s, filter .2s, opacity .2s; font-family:inherit; }
+  .key:active { transform:translateY(3px); box-shadow:0 1px 0 rgba(0,0,0,.45); }
   .key .emoji { font-size:clamp(26px, 9vw, 44px); line-height:1; }
   .key .label { font-size:clamp(11px, 3.2vw, 14px); font-weight:600; text-align:center;
     padding:0 4px; text-shadow:0 1px 2px rgba(0,0,0,.5); }
+  /* 有狀態的按鈕：關的時候稍暗，開的時候發光並亮起右上角的燈 */
+  .key.stateful:not(.on) { filter:saturate(.55) brightness(.75); }
+  .key.on { box-shadow:0 4px 0 rgba(0,0,0,.45), 0 0 0 3px #fff, 0 0 22px var(--c); }
+  .key.stateful::after { content:""; position:absolute; top:10px; right:10px; width:9px; height:9px;
+    border-radius:50%; background:rgba(255,255,255,.25); }
+  .key.on::after { background:#fff; box-shadow:0 0 8px #fff; }
+  .key.unknown { opacity:.45; }
   .key.ok   { filter:brightness(1.35); }
   .key.fail { animation:shake .3s; outline:3px solid #ff453a; }
   @keyframes shake { 25%{transform:translateX(-4px)} 75%{transform:translateX(4px)} }
@@ -43,22 +50,36 @@
   .msg button { padding:12px 24px; border-radius:12px; border:0; background:#0a84ff; color:#fff; font-size:16px; }
   .dot { width:8px; height:8px; border-radius:50%; background:#30d158; flex:none; }
   .dot.off { background:#ff453a; }
+  .obs { flex:none; font-size:12px; font-weight:700; padding:4px 8px; border-radius:999px;
+    background:var(--panel); color:var(--muted); border:0; font-family:inherit; }
+  .obs::before { content:"●"; margin-right:4px; color:#ff453a; }
+  .obs.connected::before { color:#30d158; }
+  .obs.connecting::before { color:#ff9f0a; }
+  .toast { position:fixed; left:16px; right:16px; bottom:calc(16px + env(safe-area-inset-bottom));
+    background:#2c2c34; color:var(--text); padding:12px 14px; border-radius:12px; font-size:14px;
+    line-height:1.5; box-shadow:0 8px 24px rgba(0,0,0,.5); transform:translateY(calc(100% + 48px));
+    visibility:hidden; transition:transform .25s, visibility .25s; border-left:4px solid #ff453a; }
+  .toast.show { transform:none; visibility:visible; }
 </style>
 </head>
 <body>
 <header>
   <span class="dot" id="dot" title="連線狀態"></span>
   <nav class="tabs" id="tabs"></nav>
+  <button class="obs" id="obs" hidden>OBS</button>
   <button class="icon-btn" id="reload" aria-label="重新載入設定">⟳</button>
   <button class="icon-btn" id="fs" aria-label="全螢幕">⛶</button>
 </header>
 <main id="grid"></main>
+<div class="toast" id="toast" role="status"></div>
 
 <script>
 const $ = (id) => document.getElementById(id);
 let token = new URLSearchParams(location.search).get("t") || "";
 try { if (token) localStorage.setItem("deckToken", token); else token = localStorage.getItem("deckToken") || ""; } catch {}
 let config = null;
+let state = { active: {}, obs: null };
+let keys = [];          // 目前頁面的 [按鈕設定, 元素]
 let pageIndex = 0;
 try { pageIndex = +localStorage.getItem("deckPage") || 0; } catch {}
 
@@ -69,21 +90,38 @@ async function api(path, opts = {}) {
   return data;
 }
 
+let toastTimer;
+function toast(text) {
+  $("toast").textContent = text;
+  $("toast").classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => $("toast").classList.remove("show"), 3500);
+}
+
 async function loadConfig() {
   try {
     config = await api("/api/config");
     $("dot").classList.remove("off");
     if (pageIndex >= config.pages.length) pageIndex = 0;
     render();
+    pollState();
   } catch (e) {
     $("dot").classList.add("off");
     if (e.status === 401) askToken(); else showMsg(e.message);
   }
 }
 
-function showMsg(text) { $("tabs").innerHTML = ""; $("grid").innerHTML = `<div class="msg">${text}</div>`; }
+function showMsg(text) {
+  config = null; keys = [];
+  $("tabs").innerHTML = "";
+  $("grid").innerHTML = "";
+  const div = document.createElement("div");
+  div.className = "msg"; div.textContent = text;
+  $("grid").appendChild(div);
+}
 
 function askToken() {
+  config = null; keys = [];
   $("tabs").innerHTML = "";
   $("grid").innerHTML = `<div class="msg">請輸入電腦視窗上顯示的存取密碼
     <input id="tok" inputmode="latin" autocomplete="off" autocapitalize="off" spellcheck="false"><button id="go">連線</button></div>`;
@@ -100,41 +138,85 @@ function render() {
     b.onclick = () => { pageIndex = i; try { localStorage.setItem("deckPage", i); } catch {} render(); };
     tabs.appendChild(b);
   });
-  if (config.pages.length < 2) tabs.style.visibility = "hidden";
+  tabs.style.visibility = config.pages.length < 2 ? "hidden" : "visible";
 
   const page = config.pages[pageIndex];
   const grid = $("grid");
   grid.style.gridTemplateColumns = `repeat(${page.columns || config.columns || 3}, 1fr)`;
   grid.innerHTML = "";
-  for (const btn of page.buttons) {
+  keys = page.buttons.map((btn) => {
     const el = document.createElement("button");
     el.className = "key";
-    el.style.setProperty("--c", btn.color || "#3a3a48");
     el.innerHTML = `<span class="emoji"></span><span class="label"></span>`;
-    el.querySelector(".emoji").textContent = btn.icon || "";
-    el.querySelector(".label").textContent = btn.label || "";
     el.onclick = () => press(btn, el);
     grid.appendChild(el);
+    return [btn, el];
+  });
+  applyState();
+}
+
+// OBS 動作中會有「開/關」狀態的種類（切場景、錄影、直播、靜音、來源）
+const OBS_STATEFUL = /^(scene|(toggle|start|stop)_(record|stream)|toggle_mute|mute|unmute|(toggle|show|hide)_source)$/;
+function isObsStateful(action) {
+  return !!action && action.type === "obs" && OBS_STATEFUL.test(action.do || "");
+}
+
+// 依照狀態更新按鈕外觀；開的時候套用按鈕設定裡的 "on": {label, icon, color}
+function applyState() {
+  for (const [btn, el] of keys) {
+    const obsBtn = !btn.toggle && isObsStateful(btn.action);
+    const on = state.active[btn.id];
+    const look = on && btn.on ? { ...btn, ...btn.on } : btn;
+    el.style.setProperty("--c", look.color || "#3a3a48");
+    el.querySelector(".emoji").textContent = look.icon || "";
+    el.querySelector(".label").textContent = look.label || "";
+    el.classList.toggle("stateful", !!btn.toggle || obsBtn);
+    el.classList.toggle("on", !!on);
+    el.classList.toggle("unknown", obsBtn && on === undefined);  // OBS 沒連線時變淡
   }
+  const obs = $("obs");
+  obs.hidden = !state.obs;
+  if (state.obs) obs.className = "obs " + state.obs.status;
+}
+
+let pollTimer;
+async function pollState() {
+  clearTimeout(pollTimer);
+  if (!config || document.visibilityState !== "visible") return;
+  try {
+    state = await api("/api/state");
+    $("dot").classList.remove("off");
+    applyState();
+  } catch (e) {
+    $("dot").classList.add("off");
+    if (e.status === 401) return askToken();
+    if (e.status === 403 || e.status === 429) return showMsg(e.message);
+  }
+  pollTimer = setTimeout(pollState, 1000);
 }
 
 async function press(btn, el) {
   navigator.vibrate?.(15);
   el.classList.remove("ok", "fail");
   try {
-    await api(`/api/press/${encodeURIComponent(btn.id)}`, { method: "POST" });
+    const res = await api(`/api/press/${encodeURIComponent(btn.id)}`, { method: "POST" });
     $("dot").classList.remove("off");
+    if (res.state) { state = res.state; applyState(); }
     el.classList.add("ok");
   } catch (e) {
-    $("dot").classList.add("off");
     el.classList.add("fail");
     navigator.vibrate?.([40, 60, 40]);
     if (e.status === 401) askToken();
     else if (e.status === 403 || e.status === 429) showMsg(e.message);
+    else toast(e.message);
   }
   setTimeout(() => el.classList.remove("ok", "fail"), 350);
 }
 
+$("obs").onclick = () => {
+  const s = state.obs;
+  if (s) toast(s.status === "connected" ? "OBS 已連線" : (s.message || "正在連線到 OBS…"));
+};
 $("reload").onclick = loadConfig;
 $("fs").onclick = () => {
   if (document.fullscreenElement) document.exitFullscreen();
@@ -142,7 +224,9 @@ $("fs").onclick = () => {
 };
 // 防止手機螢幕自動關閉（支援的瀏覽器才會生效）
 async function keepAwake() { try { await navigator.wakeLock?.request("screen"); } catch {} }
-document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && keepAwake());
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") { keepAwake(); pollState(); }
+});
 keepAwake();
 loadConfig();
 </script>
