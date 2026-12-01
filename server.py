@@ -33,6 +33,8 @@ pyautogui.FAILSAFE = False  # 不要因為滑鼠在角落就中斷
 BASE = Path(__file__).resolve().parent
 CONFIG_PATH = BASE / "config.json"
 INDEX_PATH = BASE / "index.html"
+PRESETS_PATH = BASE / "presets.json"
+ICONS_PATH = BASE / "icons.js"
 PORT = int(os.environ.get("PHONE_DECK_PORT", "8800"))
 # 存取密碼：避免同網路的其他人亂按。可用環境變數固定，否則每次啟動隨機產生 32 碼。
 TOKEN = os.environ.get("PHONE_DECK_TOKEN") or secrets.token_urlsafe(24)
@@ -80,7 +82,31 @@ def record_success(ip):
 
 def load_config():
     with open(CONFIG_PATH, encoding="utf-8") as f:
-        return json.load(f)
+        config = json.load(f)
+    with open(PRESETS_PATH, encoding="utf-8") as f:
+        presets = json.load(f)
+    for page in config.get("pages", []):
+        page["buttons"] = [apply_preset(btn, presets) for btn in page.get("buttons", [])]
+    seen = set()
+    for page in config.get("pages", []):
+        for btn in page["buttons"]:
+            if btn.get("id") in seen:
+                raise ValueError(f"按鈕 id「{btn.get('id')}」重複了；同一個 preset 用兩次時，請幫其中一個加上不同的 \"id\"")
+            seen.add(btn.get("id"))
+    return config
+
+
+def apply_preset(btn, presets):
+    """{"preset": "copy"} → 套用 presets.json 的內建按鈕；按鈕裡寫的欄位會覆蓋預設值。"""
+    name = btn.get("preset")
+    if not name:
+        return btn
+    if name not in presets or name.startswith("_"):
+        raise ValueError(f"找不到內建按鈕「{name}」，請查看 presets.json")
+    merged = {k: v for k, v in presets[name].items() if k != "group"}
+    merged.update({k: v for k, v in btn.items() if k != "preset"})
+    merged.setdefault("id", name)
+    return merged
 
 
 _last_good_config = {}
@@ -192,12 +218,12 @@ def paste_text(text):
 
 
 class Handler(BaseHTTPRequestHandler):
-    def _send(self, code, body, ctype="application/json; charset=utf-8"):
+    def _send(self, code, body, ctype="application/json; charset=utf-8", cache="no-store"):
         data = body if isinstance(body, bytes) else body.encode("utf-8")
         self.send_response(code)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(data)))
-        self.send_header("Cache-Control", "no-store")
+        self.send_header("Cache-Control", cache)
         self.end_headers()
         self.wfile.write(data)
 
@@ -234,6 +260,11 @@ class Handler(BaseHTTPRequestHandler):
             if not self._check_ip():
                 return
             self._send(200, INDEX_PATH.read_bytes(), "text/html; charset=utf-8")
+        elif path == "/icons.js":
+            if not self._check_ip():
+                return
+            self._send(200, ICONS_PATH.read_bytes(), "text/javascript; charset=utf-8",
+                       cache="public, max-age=86400")
         elif path == "/api/config":
             if not self._check_access():
                 return

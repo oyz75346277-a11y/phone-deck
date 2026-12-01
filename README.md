@@ -17,10 +17,31 @@
 
 改完存檔，手機按右上角 ⟳ 就會更新，不用重開程式。
 
+最簡單的方式是使用**內建快捷鍵**（完整清單見下方），一行就是一個按鈕：
+
 ```json
-{ "id": "lock", "label": "鎖定電腦", "icon": "🔒", "color": "#ff453a",
+"buttons": [
+  { "preset": "copy" },
+  { "preset": "paste" },
+  { "preset": "lock", "color": "#ff9f0a" }
+]
+```
+
+- 可以覆寫任何欄位，例如換顏色、改名稱：`{ "preset": "copy", "label": "拷貝" }`。
+- 同一個 preset 用在兩個地方時，其中一個要加上不同的 `"id"`：`{ "preset": "copy", "id": "copy2" }`。
+
+也可以完全自己定義按鈕：
+
+```json
+{ "id": "lock", "label": "鎖定電腦", "icon": "lock", "color": "#ff453a",
   "action": { "type": "hotkey", "keys": ["win", "l"] } }
 ```
+
+### 圖示
+
+`icon` 填圖示名稱，會顯示類似 Apple SF Symbols 風格的線條圖示。內建全部 1,500 多個 [Lucide 圖示](https://lucide.dev/icons)，到網站搜尋後把名稱（例如 `copy`、`folder-open`、`gamepad-2`）填進來即可。填 emoji（例如 `"🎮"`）也可以。
+
+### 動作類型
 
 | type | 用途 | 參數 |
 |---|---|---|
@@ -34,16 +55,117 @@
 | `obs` | 控制 OBS（見下方） | `do` 和其他參數 |
 
 - 每個按鈕的 `id` 不能重複。
-- 每頁可用 `"columns": 4` 改成 4 欄。
+- 每頁可用 `"columns": 4` 改成 4 欄（按鈕和圖示會自動縮小）。
 - 按鍵名稱清單：<https://pyautogui.readthedocs.io/en/latest/keyboard.html#keyboard-keys>
+
+## 內建快捷鍵（Windows）
+
+共 72 個，定義在 `presets.json`，想新增自己常用的也可以直接加進去。
+
+**編輯**
+
+| preset | 名稱 | 快捷鍵 |
+|---|---|---|
+| `copy` | 複製 | Ctrl + C |
+| `cut` | 剪下 | Ctrl + X |
+| `paste` | 貼上 | Ctrl + V |
+| `paste_plain` | 純文字貼上 | Ctrl + Shift + V |
+| `select_all` | 全選 | Ctrl + A |
+| `undo` | 復原 | Ctrl + Z |
+| `redo` | 重做 | Ctrl + Y |
+| `find` | 尋找 | Ctrl + F |
+| `replace` | 取代 | Ctrl + H |
+| `save` | 儲存 | Ctrl + S |
+| `new` | 新增 | Ctrl + N |
+| `open_file` | 開啟 | Ctrl + O |
+| `print` | 列印 | Ctrl + P |
+| `bold` | 粗體 | Ctrl + B |
+| `italic` | 斜體 | Ctrl + I |
+| `underline` | 底線 | Ctrl + U |
+| `clipboard_history` | 剪貼簿 | Win + V |
+| `emoji` | 表情符號 | Win + . |
+| `zoom_in` | 放大 | Ctrl + = |
+| `zoom_out` | 縮小 | Ctrl + - |
+| `zoom_reset` | 原始大小 | Ctrl + 0 |
+
+**視窗**
+
+| preset | 名稱 | 快捷鍵 |
+|---|---|---|
+| `switch_window` | 切換視窗 | Alt + Tab |
+| `task_view` | 工作檢視 | Win + Tab |
+| `show_desktop` | 顯示桌面 | Win + D |
+| `minimize_all` | 全部最小化 | Win + M |
+| `maximize` | 最大化 | Win + Up |
+| `minimize` | 最小化 | Win + Down |
+| `snap_left` | 靠左 | Win + Left |
+| `snap_right` | 靠右 | Win + Right |
+| `close_window` | 關閉視窗 | Alt + F4 |
+| `new_desktop` | 新增桌面 | Ctrl + Win + D |
+| `prev_desktop` | 上一個桌面 | Ctrl + Win + Left |
+| `next_desktop` | 下一個桌面 | Ctrl + Win + Right |
+| `move_monitor` | 移到另一螢幕 | Win + Shift + Right |
+
+**系統**
+
+| preset | 名稱 | 快捷鍵 |
+|---|---|---|
+| `lock` | 鎖定電腦 | Win + L |
+| `explorer` | 檔案總管 | Win + E |
+| `settings` | 設定 | Win + I |
+| `search` | 搜尋 | Win + S |
+| `run` | 執行 | Win + R |
+| `screenshot` | 截圖 | Win + Shift + S |
+| `screenshot_full` | 全螢幕截圖 | Win + Printscreen |
+| `screen_record` | 螢幕錄影 | Win + Alt + R |
+| `task_manager` | 工作管理員 | Ctrl + Shift + Esc |
+| `notifications` | 通知 | Win + N |
+| `quick_settings` | 快速設定 | Win + A |
+| `project` | 投影 | Win + P |
+| `voice_typing` | 語音輸入 | Win + H |
+| `game_bar` | Game Bar | Win + G |
+| `switch_input` | 切換輸入法 | Win + Space |
+| `calculator` | 小算盤 | 執行 calc |
+| `notepad` | 記事本 | 執行 notepad |
+
+**瀏覽器**
+
+| preset | 名稱 | 快捷鍵 |
+|---|---|---|
+| `new_tab` | 新分頁 | Ctrl + T |
+| `close_tab` | 關閉分頁 | Ctrl + W |
+| `reopen_tab` | 還原分頁 | Ctrl + Shift + T |
+| `prev_tab` | 上一分頁 | Ctrl + Shift + Tab |
+| `next_tab` | 下一分頁 | Ctrl + Tab |
+| `back` | 上一頁 | Alt + Left |
+| `forward` | 下一頁 | Alt + Right |
+| `refresh` | 重新整理 | F5 |
+| `address_bar` | 網址列 | Ctrl + L |
+| `incognito` | 無痕視窗 | Ctrl + Shift + N |
+| `downloads` | 下載 | Ctrl + J |
+| `history` | 瀏覽紀錄 | Ctrl + H |
+| `bookmark` | 加入書籤 | Ctrl + D |
+| `fullscreen` | 全螢幕 | F11 |
+| `dev_tools` | 開發者工具 | F12 |
+
+**媒體**
+
+| preset | 名稱 | 快捷鍵 |
+|---|---|---|
+| `play_pause` | 播放 | playpause |
+| `prev_track` | 上一首 | prevtrack |
+| `next_track` | 下一首 | nexttrack |
+| `volume_down` | 音量 − | volumedown |
+| `volume_up` | 音量 + | volumeup |
+| `mute` | 靜音 | volumemute |
 
 ## 開關型按鈕
 
 加上 `"toggle": true`，按一下開、再按一下關。開的時候按鈕會發光、右上角亮燈，並套用 `"on"` 裡的外觀：
 
 ```json
-{ "id": "mute", "label": "靜音", "icon": "🔈", "color": "#636366", "toggle": true,
-  "on": { "label": "已靜音", "icon": "🔇", "color": "#ff453a" },
+{ "id": "mute", "label": "靜音", "icon": "volume-2", "color": "#636366", "toggle": true,
+  "on": { "label": "已靜音", "icon": "volume-x", "color": "#ff453a" },
   "action": { "type": "press", "key": "volumemute" } }
 ```
 
@@ -73,8 +195,8 @@ OBS 晚點才開、或中途關掉都沒關係，會自動重新連線。OBS 密
 | `toggle_source` / `show_source` / `hide_source` | 顯示/隱藏來源 | `scene`、`source` | 來源顯示中 |
 
 ```json
-{ "id": "rec", "label": "錄影", "icon": "⏺️", "color": "#ff453a",
-  "on": { "label": "錄影中", "icon": "🔴" },
+{ "id": "rec", "label": "錄影", "icon": "circle-dot", "color": "#ff453a",
+  "on": { "label": "錄影中", "icon": "circle-stop" },
   "action": { "type": "obs", "do": "toggle_record" } }
 ```
 
@@ -93,3 +215,7 @@ OBS 晚點才開、或中途關掉都沒關係，會自動重新連線。OBS 密
 
 - 若要控制「以系統管理員身分執行」的程式，`啟動PhoneDeck.bat` 也要用系統管理員身分執行。
 - macOS 需在「系統設定 → 隱私權 → 輔助使用」允許終端機控制鍵盤。
+
+## 授權
+
+圖示來自 [Lucide](https://lucide.dev)（ISC License），授權聲明保留在 `icons.js` 開頭。

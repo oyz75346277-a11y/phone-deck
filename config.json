@@ -5,52 +5,121 @@
     {
       "name": "常用",
       "buttons": [
-        { "id": "copy",   "label": "複製",     "icon": "📋", "color": "#0a84ff", "action": { "type": "hotkey", "keys": ["ctrl", "c"] } },
-        { "id": "paste",  "label": "貼上",     "icon": "📥", "color": "#0a84ff", "action": { "type": "hotkey", "keys": ["ctrl", "v"] } },
-        { "id": "undo",   "label": "復原",     "icon": "↩️", "color": "#5e5ce6", "action": { "type": "hotkey", "keys": ["ctrl", "z"] } },
-        { "id": "shot",   "label": "截圖",     "icon": "📸", "color": "#ff9f0a", "action": { "type": "hotkey", "keys": ["win", "shift", "s"] } },
-        { "id": "desk",   "label": "顯示桌面", "icon": "🖥️", "color": "#30b0c7", "action": { "type": "hotkey", "keys": ["win", "d"] } },
-        { "id": "lock",   "label": "鎖定電腦", "icon": "🔒", "color": "#ff453a", "action": { "type": "hotkey", "keys": ["win", "l"] } },
-        { "id": "taskmgr","label": "工作管理員","icon": "📊", "color": "#636366", "action": { "type": "hotkey", "keys": ["ctrl", "shift", "esc"] } },
-        { "id": "google", "label": "Google",   "icon": "🌐", "color": "#34c759", "action": { "type": "open", "target": "https://www.google.com" } },
-        { "id": "calc",   "label": "小算盤",   "icon": "🧮", "color": "#8e8e93", "action": { "type": "run", "command": "calc" } }
+        { "preset": "copy" },
+        { "preset": "paste" },
+        { "preset": "undo" },
+        { "preset": "screenshot" },
+        { "preset": "show_desktop" },
+        { "preset": "lock" },
+        { "preset": "task_manager" },
+        { "id": "google", "label": "Google", "icon": "globe", "color": "#30d158",
+          "action": { "type": "open", "target": "https://www.google.com" } },
+        { "preset": "calculator" }
+      ]
+    },
+    {
+      "name": "編輯",
+      "columns": 4,
+      "buttons": [
+        { "preset": "copy",       "id": "edit_copy" },
+        { "preset": "cut" },
+        { "preset": "paste",      "id": "edit_paste" },
+        { "preset": "paste_plain" },
+        { "preset": "undo",       "id": "edit_undo" },
+        { "preset": "redo" },
+        { "preset": "select_all" },
+        { "preset": "find" },
+        { "preset": "save" },
+        { "preset": "clipboard_history" },
+        { "preset": "emoji" },
+        { "preset": "print" }
+      ]
+    },
+    {
+      "name": "視窗",
+      "columns": 4,
+      "buttons": [
+        { "preset": "switch_window" },
+        { "preset": "task_view" },
+        { "preset": "show_desktop", "id": "win_desktop" },
+        { "preset": "close_window" },
+        { "preset": "snap_left" },
+        { "preset": "maximize" },
+        { "preset": "minimize" },
+        { "preset": "snap_right" },
+        { "preset": "prev_desktop" },
+        { "preset": "new_desktop" },
+        { "preset": "next_desktop" },
+        { "preset": "move_monitor" }
+      ]
+    },
+    {
+      "name": "系統",
+      "columns": 4,
+      "buttons": [
+        { "preset": "explorer" },
+        { "preset": "settings" },
+        { "preset": "search" },
+        { "preset": "run" },
+        { "preset": "screenshot",   "id": "sys_screenshot" },
+        { "preset": "screen_record" },
+        { "preset": "task_manager", "id": "sys_taskmgr" },
+        { "preset": "notifications" },
+        { "preset": "quick_settings" },
+        { "preset": "voice_typing" },
+        { "preset": "switch_input" },
+        { "preset": "lock",         "id": "sys_lock" }
+      ]
+    },
+    {
+      "name": "瀏覽器",
+      "columns": 4,
+      "buttons": [
+        { "preset": "back" },
+        { "preset": "forward" },
+        { "preset": "refresh" },
+        { "preset": "address_bar" },
+        { "preset": "new_tab" },
+        { "preset": "close_tab" },
+        { "preset": "reopen_tab" },
+        { "preset": "incognito" },
+        { "preset": "prev_tab" },
+        { "preset": "next_tab" },
+        { "preset": "downloads" },
+        { "preset": "bookmark" }
       ]
     },
     {
       "name": "媒體",
       "buttons": [
-        { "id": "prev",  "label": "上一首", "icon": "⏮️", "color": "#bf5af2", "action": { "type": "press", "key": "prevtrack" } },
-        { "id": "play",  "label": "播放", "icon": "▶️", "color": "#bf5af2", "toggle": true,
-          "on": { "label": "暫停", "icon": "⏸️" },
-          "action": { "type": "press", "key": "playpause" } },
-        { "id": "next",  "label": "下一首", "icon": "⏭️", "color": "#bf5af2", "action": { "type": "press", "key": "nexttrack" } },
-        { "id": "voldn", "label": "音量 −", "icon": "🔉", "color": "#0a84ff", "action": { "type": "press", "key": "volumedown", "times": 5 } },
-        { "id": "mute",  "label": "靜音",   "icon": "🔈", "color": "#636366", "toggle": true,
-          "on": { "label": "已靜音", "icon": "🔇", "color": "#ff453a" },
-          "action": { "type": "press", "key": "volumemute" } },
-        { "id": "volup", "label": "音量 +", "icon": "🔊", "color": "#0a84ff", "action": { "type": "press", "key": "volumeup", "times": 5 } }
+        { "preset": "prev_track" },
+        { "preset": "play_pause" },
+        { "preset": "next_track" },
+        { "preset": "volume_down" },
+        { "preset": "mute" },
+        { "preset": "volume_up" }
       ]
     },
     {
       "name": "直播",
       "buttons": [
-        { "id": "scene1", "label": "場景 1",   "icon": "🎬", "color": "#ff375f", "action": { "type": "obs", "do": "scene", "scene": "場景 1" } },
-        { "id": "scene2", "label": "場景 2",   "icon": "🎥", "color": "#ff375f", "action": { "type": "obs", "do": "scene", "scene": "場景 2" } },
-        { "id": "brb",    "label": "馬上回來", "icon": "☕", "color": "#ff9f0a", "action": { "type": "obs", "do": "scene", "scene": "馬上回來" } },
-        { "id": "mic",    "label": "麥克風",   "icon": "🎙️", "color": "#30d158",
-          "on": { "label": "已靜音", "icon": "🔇", "color": "#ff453a" },
+        { "id": "scene1", "label": "場景 1",   "icon": "clapperboard", "color": "#ff375f", "action": { "type": "obs", "do": "scene", "scene": "場景 1" } },
+        { "id": "scene2", "label": "場景 2",   "icon": "video",        "color": "#ff375f", "action": { "type": "obs", "do": "scene", "scene": "場景 2" } },
+        { "id": "brb",    "label": "馬上回來", "icon": "coffee",       "color": "#ff9f0a", "action": { "type": "obs", "do": "scene", "scene": "馬上回來" } },
+        { "id": "mic",    "label": "麥克風",   "icon": "mic",          "color": "#30d158",
+          "on": { "label": "已靜音", "icon": "mic-off", "color": "#ff453a" },
           "action": { "type": "obs", "do": "toggle_mute", "input": "麥克風/Aux" } },
-        { "id": "cam",    "label": "攝影機",   "icon": "📷", "color": "#64d2ff",
-          "on": { "label": "攝影機開" },
+        { "id": "cam",    "label": "攝影機",   "icon": "camera-off",   "color": "#64d2ff",
+          "on": { "label": "攝影機開", "icon": "camera" },
           "action": { "type": "obs", "do": "toggle_source", "scene": "場景 1", "source": "攝影機" } },
-        { "id": "hello",  "label": "打招呼",   "icon": "💬", "color": "#5ac8fa", "action": { "type": "text", "text": "大家好，歡迎來到直播！", "enter": true } },
-        { "id": "rec",    "label": "錄影",     "icon": "⏺️", "color": "#ff453a",
-          "on": { "label": "錄影中", "icon": "🔴" },
+        { "id": "hello",  "label": "打招呼",   "icon": "message-circle", "color": "#5ac8fa", "action": { "type": "text", "text": "大家好，歡迎來到直播！", "enter": true } },
+        { "id": "rec",    "label": "錄影",     "icon": "circle-dot",   "color": "#ff453a",
+          "on": { "label": "錄影中", "icon": "circle-stop" },
           "action": { "type": "obs", "do": "toggle_record" } },
-        { "id": "stream", "label": "直播",     "icon": "📡", "color": "#bf5af2",
-          "on": { "label": "直播中", "icon": "🔴" },
+        { "id": "stream", "label": "直播",     "icon": "radio",        "color": "#bf5af2",
+          "on": { "label": "直播中", "icon": "circle-stop" },
           "action": { "type": "obs", "do": "toggle_stream" } },
-        { "id": "start",  "label": "開播組合", "icon": "🚀", "color": "#5e5ce6", "action": { "type": "multi", "steps": [
+        { "id": "start",  "label": "開播組合", "icon": "rocket",       "color": "#5e5ce6", "action": { "type": "multi", "steps": [
             { "type": "obs", "do": "scene", "scene": "場景 1" },
             { "type": "obs", "do": "unmute", "input": "麥克風/Aux" },
             { "type": "obs", "do": "start_stream" },

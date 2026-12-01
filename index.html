@@ -51,7 +51,9 @@
   header { display:flex; align-items:center; gap:8px; padding:12px 0 10px; }
   .bar { display:flex; align-items:center; gap:4px; flex:1; min-width:0; padding:4px;
     border-radius:999px; }
-  .tabs { display:flex; gap:4px; overflow-x:auto; flex:1; scrollbar-width:none; }
+  .tabs { display:flex; gap:4px; overflow-x:auto; flex:1; scrollbar-width:none; scroll-behavior:smooth;
+    -webkit-mask:linear-gradient(90deg, transparent, #000 10px, #000 calc(100% - 14px), transparent);
+            mask:linear-gradient(90deg, transparent, #000 10px, #000 calc(100% - 14px), transparent); }
   .tabs::-webkit-scrollbar { display:none; }
   .tab { flex:none; padding:8px 14px; border-radius:999px; border:0; background:transparent;
     color:var(--muted); font:500 15px/1 inherit; font-family:inherit;
@@ -72,10 +74,12 @@
   .obs.connected::after { background:#30d158; box-shadow:0 0 8px #30d158; }
   .obs.connecting::after { background:#ff9f0a; box-shadow:0 0 8px #ff9f0a; }
 
-  main { flex:1; display:grid; gap:var(--gap); align-content:center; padding:8px 0 20px; }
+  main { flex:1; min-height:0; overflow-y:auto; display:grid; gap:var(--gap); align-content:center;
+    padding:8px 0 20px; scrollbar-width:none; }
+  main::-webkit-scrollbar { display:none; }
 
   /* 按鈕：帶按鈕顏色的液態玻璃 */
-  .key { --tint:22%; position:relative; aspect-ratio:1; border:0; border-radius:28px; color:#fff;
+  .key { --tint:22%; --icon:clamp(26px, 8.4vw, 40px); position:relative; aspect-ratio:1; border:0; border-radius:28px; color:#fff;
     display:flex; flex-direction:column; align-items:center; justify-content:center; gap:7px;
     overflow:hidden; isolation:isolate; font-family:inherit;
     background:
@@ -95,15 +99,19 @@
     transition:opacity .5s; }
   .key:active, .key.pressing { transform:scale(.93); transition-duration:.12s; }
   .key:active .glint, .key.pressing .glint { opacity:1; transition-duration:.05s; }
-  .key .emoji { font-size:clamp(28px, 9.5vw, 46px); line-height:1;
-    filter:drop-shadow(0 4px 8px rgba(0,0,0,.35)); transition:transform .45s var(--spring); }
-  .key:active .emoji { transform:scale(1.08); }
+  /* 圖示：SF Symbols 風格的白色線條圖示；也相容 emoji */
+  .key .icon { display:grid; place-items:center; height:var(--icon); font-size:calc(var(--icon) * .95);
+    line-height:1; filter:drop-shadow(0 3px 6px rgba(0,0,0,.3)); transition:transform .45s var(--spring); }
+  .key .icon svg { width:var(--icon); height:var(--icon); stroke-width:1.85; }
+  .key:active .icon { transform:scale(1.1); }
   .key .label { font-size:clamp(11px, 3.2vw, 14px); font-weight:650; text-align:center;
     padding:0 6px; letter-spacing:.01em; text-shadow:0 1px 6px rgba(0,0,0,.45); }
 
   /* 有狀態的按鈕：關＝幾乎透明的玻璃；開＝染色變濃、外發光、亮燈 */
   .key.stateful:not(.on) { --tint:8%; }
-  .key.stateful:not(.on) .emoji, .key.stateful:not(.on) .label { opacity:.72; }
+  .key.stateful:not(.on) .icon, .key.stateful:not(.on) .label { opacity:.72; }
+  main.cols-4 .key { --icon:clamp(22px, 6.6vw, 34px); border-radius:22px; gap:5px; }
+  main.cols-4 .key .label { font-size:clamp(10px, 2.7vw, 13px); }
   .key.on { --tint:55%;
     box-shadow:
       inset 0 1.5px 1px rgba(255,255,255,.7),
@@ -150,8 +158,20 @@
 <main id="grid"></main>
 <div class="toast glass" id="toast" role="status"></div>
 
+<script src="/icons.js?v=0.460.0"></script>
 <script>
 const $ = (id) => document.getElementById(id);
+const ICONS = window.ICONS || {};
+// "icon" 是圖示名稱就畫 SVG 圖示，否則當作 emoji / 文字顯示
+function setIcon(el, name) {
+  if (el.dataset.name === name) return;
+  el.dataset.name = name || "";
+  if (ICONS[name]) {
+    el.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]}</svg>`;
+  } else {
+    el.textContent = name || "";
+  }
+}
 let token = new URLSearchParams(location.search).get("t") || "";
 try { if (token) localStorage.setItem("deckToken", token); else token = localStorage.getItem("deckToken") || ""; } catch {}
 let config = null;
@@ -216,15 +236,18 @@ function render() {
     tabs.appendChild(b);
   });
   tabs.style.visibility = config.pages.length < 2 ? "hidden" : "visible";
+  tabs.children[pageIndex]?.scrollIntoView({ inline: "center", block: "nearest" });
 
   const page = config.pages[pageIndex];
   const grid = $("grid");
-  grid.style.gridTemplateColumns = `repeat(${page.columns || config.columns || 3}, 1fr)`;
+  const cols = page.columns || config.columns || 3;
+  grid.style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
+  grid.classList.toggle("cols-4", cols >= 4);
   grid.innerHTML = "";
   keys = page.buttons.map((btn) => {
     const el = document.createElement("button");
     el.className = "key";
-    el.innerHTML = `<span class="glint"></span><span class="emoji"></span><span class="label"></span>`;
+    el.innerHTML = `<span class="glint"></span><span class="icon"></span><span class="label"></span>`;
     // 光點跟著手指位置
     el.addEventListener("pointerdown", (ev) => {
       const r = el.getBoundingClientRect();
@@ -254,7 +277,7 @@ function applyState() {
     const on = state.active[btn.id];
     const look = on && btn.on ? { ...btn, ...btn.on } : btn;
     el.style.setProperty("--c", look.color || "#3a3a48");
-    el.querySelector(".emoji").textContent = look.icon || "";
+    setIcon(el.querySelector(".icon"), look.icon);
     el.querySelector(".label").textContent = look.label || "";
     el.classList.toggle("stateful", !!btn.toggle || obsBtn);
     el.classList.toggle("on", !!on);
