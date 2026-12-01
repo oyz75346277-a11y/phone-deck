@@ -1,0 +1,46 @@
+{
+  "columns": 3,
+  "pages": [
+    {
+      "name": "常用",
+      "buttons": [
+        { "id": "copy",   "label": "複製",     "icon": "📋", "color": "#0a84ff", "action": { "type": "hotkey", "keys": ["ctrl", "c"] } },
+        { "id": "paste",  "label": "貼上",     "icon": "📥", "color": "#0a84ff", "action": { "type": "hotkey", "keys": ["ctrl", "v"] } },
+        { "id": "undo",   "label": "復原",     "icon": "↩️", "color": "#5e5ce6", "action": { "type": "hotkey", "keys": ["ctrl", "z"] } },
+        { "id": "shot",   "label": "截圖",     "icon": "📸", "color": "#ff9f0a", "action": { "type": "hotkey", "keys": ["win", "shift", "s"] } },
+        { "id": "desk",   "label": "顯示桌面", "icon": "🖥️", "color": "#30b0c7", "action": { "type": "hotkey", "keys": ["win", "d"] } },
+        { "id": "lock",   "label": "鎖定電腦", "icon": "🔒", "color": "#ff453a", "action": { "type": "hotkey", "keys": ["win", "l"] } },
+        { "id": "taskmgr","label": "工作管理員","icon": "📊", "color": "#636366", "action": { "type": "hotkey", "keys": ["ctrl", "shift", "esc"] } },
+        { "id": "google", "label": "Google",   "icon": "🌐", "color": "#34c759", "action": { "type": "open", "target": "https://www.google.com" } },
+        { "id": "calc",   "label": "小算盤",   "icon": "🧮", "color": "#8e8e93", "action": { "type": "run", "command": "calc" } }
+      ]
+    },
+    {
+      "name": "媒體",
+      "buttons": [
+        { "id": "prev",  "label": "上一首", "icon": "⏮️", "color": "#bf5af2", "action": { "type": "press", "key": "prevtrack" } },
+        { "id": "play",  "label": "播放/暫停", "icon": "⏯️", "color": "#bf5af2", "action": { "type": "press", "key": "playpause" } },
+        { "id": "next",  "label": "下一首", "icon": "⏭️", "color": "#bf5af2", "action": { "type": "press", "key": "nexttrack" } },
+        { "id": "voldn", "label": "音量 −", "icon": "🔉", "color": "#0a84ff", "action": { "type": "press", "key": "volumedown", "times": 5 } },
+        { "id": "mute",  "label": "靜音",   "icon": "🔇", "color": "#ff453a", "action": { "type": "press", "key": "volumemute" } },
+        { "id": "volup", "label": "音量 +", "icon": "🔊", "color": "#0a84ff", "action": { "type": "press", "key": "volumeup", "times": 5 } }
+      ]
+    },
+    {
+      "name": "直播",
+      "buttons": [
+        { "id": "scene1", "label": "場景 1",   "icon": "🎬", "color": "#ff375f", "action": { "type": "hotkey", "keys": ["ctrl", "alt", "1"] } },
+        { "id": "scene2", "label": "場景 2",   "icon": "🎥", "color": "#ff375f", "action": { "type": "hotkey", "keys": ["ctrl", "alt", "2"] } },
+        { "id": "brb",    "label": "馬上回來", "icon": "☕", "color": "#ff9f0a", "action": { "type": "hotkey", "keys": ["ctrl", "alt", "3"] } },
+        { "id": "mic",    "label": "麥克風",   "icon": "🎙️", "color": "#30d158", "action": { "type": "hotkey", "keys": ["ctrl", "alt", "m"] } },
+        { "id": "rec",    "label": "錄影",     "icon": "⏺️", "color": "#ff453a", "action": { "type": "hotkey", "keys": ["ctrl", "alt", "r"] } },
+        { "id": "hello",  "label": "打招呼",   "icon": "💬", "color": "#64d2ff", "action": { "type": "text", "text": "大家好，歡迎來到直播！", "enter": true } },
+        { "id": "start",  "label": "開播組合", "icon": "🚀", "color": "#5e5ce6", "action": { "type": "multi", "steps": [
+            { "type": "hotkey", "keys": ["ctrl", "alt", "1"] },
+            { "type": "wait", "seconds": 0.5 },
+            { "type": "hotkey", "keys": ["ctrl", "alt", "r"] }
+        ] } }
+      ]
+    }
+  ]
+}

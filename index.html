@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0b0b10">
+<title>Phone Deck</title>
+<style>
+  :root { --bg:#0b0b10; --panel:#16161d; --text:#f2f2f7; --muted:#8a8a99; --gap:12px; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body { margin:0; height:100%; background:var(--bg); color:var(--text);
+    font-family:-apple-system, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+    user-select:none; -webkit-user-select:none; overscroll-behavior:none; }
+  body { display:flex; flex-direction:column;
+    padding:env(safe-area-inset-top) 16px env(safe-area-inset-bottom); }
+  header { display:flex; align-items:center; gap:8px; padding:12px 0 8px; }
+  .tabs { display:flex; gap:8px; overflow-x:auto; flex:1; scrollbar-width:none; }
+  .tab { flex:none; padding:8px 14px; border-radius:999px; border:0; background:var(--panel);
+    color:var(--muted); font-size:15px; }
+  .tab.active { background:#fff; color:#000; font-weight:600; }
+  .icon-btn { flex:none; width:38px; height:38px; border-radius:50%; border:0;
+    background:var(--panel); color:var(--text); font-size:18px; }
+  main { flex:1; display:grid; gap:var(--gap); align-content:center; padding:8px 0 16px; }
+  .key { position:relative; aspect-ratio:1; border:0; border-radius:18px; color:#fff;
+    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px;
+    background:var(--c, #3a3a48);
+    background-image:linear-gradient(160deg, rgba(255,255,255,.22), rgba(0,0,0,.25));
+    box-shadow:0 4px 0 rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.25);
+    transition:transform .06s, box-shadow .06s, filter .2s; font-family:inherit; }
+  .key:active, .key.pressed { transform:translateY(3px); box-shadow:0 1px 0 rgba(0,0,0,.45); }
+  .key .emoji { font-size:clamp(26px, 9vw, 44px); line-height:1; }
+  .key .label { font-size:clamp(11px, 3.2vw, 14px); font-weight:600; text-align:center;
+    padding:0 4px; text-shadow:0 1px 2px rgba(0,0,0,.5); }
+  .key.ok   { filter:brightness(1.35); }
+  .key.fail { animation:shake .3s; outline:3px solid #ff453a; }
+  @keyframes shake { 25%{transform:translateX(-4px)} 75%{transform:translateX(4px)} }
+  .msg { margin:auto; text-align:center; color:var(--muted); line-height:1.7; max-width:320px; }
+  .msg input { width:100%; padding:12px; font-size:18px; border-radius:12px; border:1px solid #333;
+    background:var(--panel); color:var(--text); text-align:center; margin:12px 0; }
+  .msg button { padding:12px 24px; border-radius:12px; border:0; background:#0a84ff; color:#fff; font-size:16px; }
+  .dot { width:8px; height:8px; border-radius:50%; background:#30d158; flex:none; }
+  .dot.off { background:#ff453a; }
+</style>
+</head>
+<body>
+<header>
+  <span class="dot" id="dot" title="連線狀態"></span>
+  <nav class="tabs" id="tabs"></nav>
+  <button class="icon-btn" id="reload" aria-label="重新載入設定">⟳</button>
+  <button class="icon-btn" id="fs" aria-label="全螢幕">⛶</button>
+</header>
+<main id="grid"></main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let token = new URLSearchParams(location.search).get("t") || "";
+try { if (token) localStorage.setItem("deckToken", token); else token = localStorage.getItem("deckToken") || ""; } catch {}
+let config = null;
+let pageIndex = 0;
+try { pageIndex = +localStorage.getItem("deckPage") || 0; } catch {}
+
+async function api(path, opts = {}) {
+  const res = await fetch(path, { ...opts, headers: { "X-Token": token } });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw Object.assign(new Error(data.error || res.status), { status: res.status });
+  return data;
+}
+
+async function loadConfig() {
+  try {
+    config = await api("/api/config");
+    $("dot").classList.remove("off");
+    if (pageIndex >= config.pages.length) pageIndex = 0;
+    render();
+  } catch (e) {
+    $("dot").classList.add("off");
+    if (e.status === 401) askToken(); else showMsg(e.message);
+  }
+}
+
+function showMsg(text) { $("tabs").innerHTML = ""; $("grid").innerHTML = `<div class="msg">${text}</div>`; }
+
+function askToken() {
+  $("tabs").innerHTML = "";
+  $("grid").innerHTML = `<div class="msg">請輸入電腦視窗上顯示的存取密碼
+    <input id="tok" inputmode="latin" autocomplete="off"><button id="go">連線</button></div>`;
+  $("go").onclick = () => { token = $("tok").value.trim();
+    try { localStorage.setItem("deckToken", token); } catch {} loadConfig(); };
+}
+
+function render() {
+  const tabs = $("tabs"); tabs.innerHTML = "";
+  config.pages.forEach((p, i) => {
+    const b = document.createElement("button");
+    b.className = "tab" + (i === pageIndex ? " active" : "");
+    b.textContent = p.name;
+    b.onclick = () => { pageIndex = i; try { localStorage.setItem("deckPage", i); } catch {} render(); };
+    tabs.appendChild(b);
+  });
+  if (config.pages.length < 2) tabs.style.visibility = "hidden";
+
+  const page = config.pages[pageIndex];
+  const grid = $("grid");
+  grid.style.gridTemplateColumns = `repeat(${page.columns || config.columns || 3}, 1fr)`;
+  grid.innerHTML = "";
+  for (const btn of page.buttons) {
+    const el = document.createElement("button");
+    el.className = "key";
+    el.style.setProperty("--c", btn.color || "#3a3a48");
+    el.innerHTML = `<span class="emoji"></span><span class="label"></span>`;
+    el.querySelector(".emoji").textContent = btn.icon || "";
+    el.querySelector(".label").textContent = btn.label || "";
+    el.onclick = () => press(btn, el);
+    grid.appendChild(el);
+  }
+}
+
+async function press(btn, el) {
+  navigator.vibrate?.(15);
+  el.classList.remove("ok", "fail");
+  try {
+    await api(`/api/press/${encodeURIComponent(btn.id)}`, { method: "POST" });
+    $("dot").classList.remove("off");
+    el.classList.add("ok");
+  } catch (e) {
+    $("dot").classList.add("off");
+    el.classList.add("fail");
+    navigator.vibrate?.([40, 60, 40]);
+    if (e.status === 401) askToken();
+  }
+  setTimeout(() => el.classList.remove("ok", "fail"), 350);
+}
+
+$("reload").onclick = loadConfig;
+$("fs").onclick = () => {
+  if (document.fullscreenElement) document.exitFullscreen();
+  else document.documentElement.requestFullscreen?.().catch(() => {});
+};
+// 防止手機螢幕自動關閉（支援的瀏覽器才會生效）
+async function keepAwake() { try { await navigator.wakeLock?.request("screen"); } catch {} }
+document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && keepAwake());
+keepAwake();
+loadConfig();
+</script>
+</body>
+</html>
